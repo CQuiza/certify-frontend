@@ -16,7 +16,10 @@ const tabs: { id: ConfigTabId; label: string; icon: typeof FileText }[] = [
 ]
 
 export default function ConfigurationPage() {
-  const [tab, setTab] = useState<ConfigTabId>('certificate')
+  // Al volver del OAuth de Mercado Pago (?mp=connected|error) se abre Pagos.
+  const [tab, setTab] = useState<ConfigTabId>(() =>
+    new URLSearchParams(window.location.search).get('mp') ? 'payments' : 'certificate',
+  )
 
   return (
     <div className="p-6 lg:p-8">

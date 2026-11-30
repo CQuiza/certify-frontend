@@ -1,17 +1,46 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
-import { usePaymentsSettings, useUpdatePaymentsSettings } from '../../../hooks/useConfiguration'
+import {
+  useDisconnectMercadoPagoOAuth,
+  usePaymentsSettings,
+  useStartMercadoPagoOAuth,
+  useUpdatePaymentsSettings,
+} from '../../../hooks/useConfiguration'
 import Card from '../../molecules/Card'
 import Button from '../../atoms/Button'
-import Input from '../../atoms/Input'
 import Skeleton from '../../atoms/Skeleton'
 import ErrorState from '../../atoms/ErrorState'
-import { CreditCard, Info } from 'lucide-react'
+import { CheckCircle2, CreditCard, ExternalLink, Info, Link2Off, Unplug } from 'lucide-react'
 import { getErrorMessage } from '../../../lib/error'
 import type { PaymentsSettings } from '../../../types/configuration'
 
 export default function PaymentsConfiguration() {
   const { data, isLoading, isError } = usePaymentsSettings()
+  const queryClient = useQueryClient()
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search)
+    const result = params.get('mp')
+    if (!result) return
+
+    if (result === 'connected') {
+      toast.success('Mercado Pago conectado correctamente')
+      queryClient.invalidateQueries({ queryKey: ['configuration', 'payments'] })
+    } else if (result === 'cancelled') {
+      toast.info('Conexión con Mercado Pago cancelada')
+    } else {
+      toast.error('No se pudo conectar Mercado Pago. Revisa la configuración de la app.')
+    }
+
+    params.delete('mp')
+    const qs = params.toString()
+    window.history.replaceState(
+      {},
+      '',
+      `${window.location.pathname}${qs ? `?${qs}` : ''}`,
+    )
+  }, [queryClient])
 
   if (isLoading) {
     return (
@@ -27,7 +56,7 @@ export default function PaymentsConfiguration() {
 
   return (
     <PaymentsForm
-      key={`${data.mercadopago_enabled}|${data.mercadopago_marketplace_user_id ?? ''}`}
+      key={`${data.is_default_tenant}|${data.connected}|${data.seller_user_id ?? ''}`}
       initial={data}
     />
   )
@@ -35,16 +64,32 @@ export default function PaymentsConfiguration() {
 
 function PaymentsForm({ initial }: { initial: PaymentsSettings }) {
   const update = useUpdatePaymentsSettings()
+  const startOAuth = useStartMercadoPagoOAuth()
+  const disconnect = useDisconnectMercadoPagoOAuth()
   const [enabled, setEnabled] = useState(initial.mercadopago_enabled)
-  const [marketplaceUser, setMarketplaceUser] = useState(initial.mercadopago_marketplace_user_id ?? '')
 
   async function handleSave() {
     try {
-      await update.mutateAsync({
-        mercadopago_enabled: enabled,
-        mercadopago_marketplace_user_id: marketplaceUser || null,
-      })
+      await update.mutateAsync({ mercadopago_enabled: enabled })
       toast.success('Configuración de pagos guardada')
+    } catch (err) {
+      toast.error(getErrorMessage(err))
+    }
+  }
+
+  async function handleConnect() {
+    try {
+      await startOAuth.mutateAsync()
+    } catch (err) {
+      toast.error(getErrorMessage(err))
+    }
+  }
+
+  async function handleDisconnect() {
+    if (!window.confirm('¿Desconectar la cuenta de Mercado Pago de esta organización?')) return
+    try {
+      await disconnect.mutateAsync()
+      toast.success('Mercado Pago desconectado')
     } catch (err) {
       toast.error(getErrorMessage(err))
     }
@@ -68,29 +113,75 @@ function PaymentsForm({ initial }: { initial: PaymentsSettings }) {
           <span className="text-sm text-slate-700">Vender cursos con Mercado Pago</span>
         </label>
 
-        <Input
-          label="ID de vendedor (Marketplace User ID del tenant)"
-          value={marketplaceUser}
-          onChange={(e) => setMarketplaceUser(e.target.value)}
-          placeholder="Ej. 123456789"
-        />
+        {initial.is_default_tenant ? (
+          <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-600">
+            <p className="flex items-start gap-2">
+              <Info className="mt-0.5 h-4 w-4 shrink-0 text-emerald-500" />
+              <span>
+                Esta es la organización de la plataforma. Todas las ventas se abonan a la
+                cuenta de Mercado Pago de la plataforma; no requiere conexión.
+              </span>
+            </p>
+          </div>
+        ) : initial.connected ? (
+          <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
+            <p className="flex items-center gap-2 font-medium">
+              <CheckCircle2 className="h-4 w-4" />
+              Mercado Pago conectado
+            </p>
+            <p className="mt-1 text-emerald-700">
+              Vendedor: <strong>{initial.seller_user_id ?? '—'}</strong>
+              {initial.live_mode === false && ' · modo pruebas'}
+              {initial.live_mode === true && ' · producción'}
+            </p>
+            <div className="mt-3">
+              <Button variant="secondary" size="sm" onClick={handleDisconnect} loading={disconnect.isPending}>
+                <Unplug className="h-4 w-4" />
+                Desconectar
+              </Button>
+            </div>
+          </div>
+        ) : (
+          <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+            <p className="flex items-center gap-2 font-medium">
+              <Link2Off className="h-4 w-4" />
+              Esta organización aún no ha conectado Mercado Pago
+            </p>
+            <p className="mt-1 text-amber-700">
+              Conecta la cuenta para que las ventas se abonen directamente a la organización.
+            </p>
+            {!initial.oauth_configured && (
+              <p className="mt-2 text-xs text-amber-700">
+                El OAuth de Mercado Pago no está configurado en el servidor
+                (<code>MERCADOPAGO_CLIENT_ID</code> / <code>MERCADOPAGO_CLIENT_SECRET</code>).
+              </p>
+            )}
+            <div className="mt-3">
+              <Button
+                size="sm"
+                onClick={handleConnect}
+                loading={startOAuth.isPending}
+                disabled={!initial.oauth_configured}
+              >
+                <ExternalLink className="h-4 w-4" />
+                Conectar Mercado Pago
+              </Button>
+            </div>
+          </div>
+        )}
 
         <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-600">
           <p className="flex items-start gap-2">
             <Info className="mt-0.5 h-4 w-4 shrink-0 text-emerald-500" />
             <span>
               Comisión de la plataforma: <strong>{initial.commission_percent}%</strong> +{' '}
-              <strong>{initial.commission_fixed}</strong> {initial.currency} por venta
-              (split automático de Mercado Pago; se retiene en cada pago del tenant).
+              <strong>{initial.commission_fixed}</strong> {initial.currency} por venta.
+              {initial.is_default_tenant
+                ? ' En esta organización la plataforma recibe el 100%.'
+                : ' Se retiene en cada pago y el resto se abona a la cuenta de la organización.'}
             </span>
           </p>
         </div>
-        <p className="text-xs text-slate-500">
-          <strong>Modo split (SaaS):</strong> con ID de vendedor, el dinero llega a la cuenta de MP de esta
-          organización y la plataforma retiene su comisión. <strong>Modo directo (single):</strong> si dejas el ID
-          vacío, todo el dinero llega a la cuenta de la plataforma (la del&nbsp;
-          <code className="rounded bg-slate-100 px-1">MERCADOPAGO_ACCESS_TOKEN</code>), sin split.
-        </p>
 
         <Button onClick={handleSave} loading={update.isPending}>
           Guardar configuración de pagos

@@ -82,6 +82,12 @@ export const EMAIL_TEMPLATE_LABELS: Record<EmailTemplateKind, string> = {
 export interface PaymentsSettings {
   mercadopago_enabled: boolean
   mercadopago_marketplace_user_id: string | null
+  is_default_tenant: boolean
+  connected: boolean
+  seller_user_id: string | null
+  seller_token_expires_at: string | null
+  live_mode: boolean | null
+  oauth_configured: boolean
   commission_percent: number
   commission_fixed: string
   currency: string

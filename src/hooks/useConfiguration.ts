@@ -177,4 +177,21 @@ export function useUpdatePaymentsSettings() {
   })
 }
 
+export function useStartMercadoPagoOAuth() {
+  return useMutation({
+    mutationFn: () => configurationService.startMercadoPagoOAuth(),
+    onSuccess: ({ authorization_url }) => {
+      window.location.assign(authorization_url)
+    },
+  })
+}
+
+export function useDisconnectMercadoPagoOAuth() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: () => configurationService.disconnectMercadoPagoOAuth(),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: PAYMENTS_KEY }),
+  })
+}
+
 export type { EmailSettings, PaymentsSettings }

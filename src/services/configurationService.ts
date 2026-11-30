@@ -55,6 +55,18 @@ export const configurationService = {
     return data
   },
 
+  startMercadoPagoOAuth: async (): Promise<{ authorization_url: string }> => {
+    const { data } = await api.get<{ authorization_url: string }>(
+      '/configuration/payments/oauth/start',
+    )
+    return data
+  },
+
+  disconnectMercadoPagoOAuth: async (): Promise<PaymentsSettings> => {
+    const { data } = await api.delete<PaymentsSettings>('/configuration/payments/oauth')
+    return data
+  },
+
   // ── Marca / organización ──────────────────────────────────
   getBranding: async (): Promise<Branding> => {
     const { data } = await api.get<Branding>('/configuration/branding')
