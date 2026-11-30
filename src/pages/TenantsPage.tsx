@@ -10,12 +10,13 @@ import Badge from '../components/atoms/Badge'
 import Skeleton from '../components/atoms/Skeleton'
 import ErrorState from '../components/atoms/ErrorState'
 import { config } from '../config'
-import { Building2, Plus, Users, GraduationCap, Award, Power, PowerOff, Eye, CreditCard, AlertTriangle, CalendarClock } from 'lucide-react'
+import { Building2, Plus, Users, GraduationCap, Award, Power, PowerOff, Eye, CreditCard, AlertTriangle, CalendarClock, Settings } from 'lucide-react'
 import { formatDate } from '../lib/dates'
 import { getErrorMessage } from '../lib/error'
 import type { TenantCreate } from '../types/tenant'
 import TenantBillingBadge from '../components/molecules/TenantBillingBadge'
 import TenantPaymentsModal from '../components/organisms/TenantPaymentsModal'
+import TenantConfigGrantsModal from '../components/organisms/TenantConfigGrantsModal'
 
 const subdomainSuffix = config.rootDomain ? `.${config.rootDomain}` : ''
 
@@ -37,6 +38,7 @@ export default function TenantsPage() {
   const [form, setForm] = useState<TenantCreate>(emptyForm)
   const [createdPassword, setCreatedPassword] = useState<string | null>(null)
   const [paymentsTenantId, setPaymentsTenantId] = useState<number | null>(null)
+  const [configTenant, setConfigTenant] = useState<{ id: number; name: string; slug: string } | null>(null)
   const [billingFilter, setBillingFilter] = useState<'all' | 'pending' | 'soon'>('all')
 
   const paymentsTenant = tenants?.find((t) => t.id === paymentsTenantId) ?? null
@@ -208,6 +210,15 @@ export default function TenantsPage() {
                     <td className="px-6 py-3">
                       <div className="flex justify-end gap-2">
                         <button
+                          onClick={() => setConfigTenant({ id: t.id, name: t.name, slug: t.slug })}
+                          className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg bg-slate-100 px-2 py-1.5 text-sm font-medium text-slate-600 hover:bg-slate-200 transition-colors sm:px-3"
+                          title="Permisos de edición de configuración"
+                          aria-label="Configuración"
+                        >
+                          <Settings className="h-3.5 w-3.5" />
+                          <span className="hidden sm:inline">Configuración</span>
+                        </button>
+                        <button
                           onClick={() => setPaymentsTenantId(t.id)}
                           className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg bg-slate-100 px-2 py-1.5 text-sm font-medium text-slate-600 hover:bg-slate-200 transition-colors sm:px-3"
                           title="Registrar y revisar pagos del tenant"
@@ -292,6 +303,12 @@ export default function TenantsPage() {
         tenant={paymentsTenant}
         open={!!paymentsTenant}
         onClose={() => setPaymentsTenantId(null)}
+      />
+
+      <TenantConfigGrantsModal
+        tenant={configTenant}
+        open={!!configTenant}
+        onClose={() => setConfigTenant(null)}
       />
     </div>
   )

@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
 import { usePlatform } from '../../hooks/usePlatform'
 import { config } from '../../config'
+import NotificationsBell from './NotificationsBell'
 import type { UserRole } from '../../types'
 
 interface NavItem {
@@ -24,7 +25,7 @@ const navItems: NavItem[] = [
   { label: 'Monitoreo', path: '/monitoring', icon: Activity, roles: ['superuser'] },
   { label: 'Organizaciones', path: '/admin/tenants', icon: Building2, roles: ['superuser'] },
   { label: 'Manual', path: '/manual', icon: BookOpen, roles: ['superuser', 'admin'] },
-  { label: 'Configuración', path: '/configuration', icon: Settings, roles: ['superuser'] },
+  { label: 'Configuración', path: '/configuration', icon: Settings, roles: ['superuser', 'admin'] },
 ]
 
 interface SidebarProps {
@@ -90,6 +91,7 @@ export default function Sidebar({ mobileOpen, onClose }: SidebarProps) {
       </nav>
 
       <div className="shrink-0 border-t border-white/10 px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-4">
+        <NotificationsBell />
         <Link to="/profile" className="mb-3 flex items-center gap-3 rounded-lg px-2 py-1.5 transition-colors hover:bg-white/5">
           <div className="flex h-8 w-8 items-center justify-center rounded-full bg-white/10 text-sm font-medium text-white">
             {user?.name?.charAt(0)?.toUpperCase() || 'U'}

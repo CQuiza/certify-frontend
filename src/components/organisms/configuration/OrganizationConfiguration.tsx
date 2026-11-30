@@ -26,7 +26,7 @@ function interpolate(template: string, organization: string): string {
     .replaceAll('{{organization}}', organization || config.appName)
 }
 
-export default function OrganizationConfiguration() {
+export default function OrganizationConfiguration({ readOnly = false }: { readOnly?: boolean }) {
   const { data, isLoading, isError } = useBranding()
 
   if (isLoading) {
@@ -51,6 +51,7 @@ export default function OrganizationConfiguration() {
       initialLogoSurface={data.logo_surface}
       initialContactPhone={data.contact_phone ?? ''}
       initialContactEmail={data.contact_email ?? ''}
+      readOnly={readOnly}
     />
   )
 }
@@ -63,6 +64,7 @@ interface FormProps {
   initialLogoSurface: LogoSurface
   initialContactPhone: string
   initialContactEmail: string
+  readOnly?: boolean
 }
 
 function OrganizationForm({
@@ -73,6 +75,7 @@ function OrganizationForm({
   initialLogoSurface,
   initialContactPhone,
   initialContactEmail,
+  readOnly = false,
 }: FormProps) {
   const updateOrg = useUpdateOrganization()
   const uploadLogo = useUploadBrandingLogo()
@@ -157,7 +160,7 @@ function OrganizationForm({
         <h2 className="text-lg font-semibold text-slate-900">Organización</h2>
       </div>
 
-      <div className="space-y-6">
+      <fieldset disabled={readOnly} className="space-y-6">
         <Input
           label="Nombre de la organización"
           value={organizationName}
@@ -294,7 +297,7 @@ function OrganizationForm({
             PNG, JPG o WebP, máximo 2 MB. Se normaliza a PNG.
           </p>
         </div>
-      </div>
+      </fieldset>
     </Card>
   )
 }

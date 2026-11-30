@@ -2,6 +2,7 @@ import api from './api'
 import { config } from '../config'
 import type {
   Branding,
+  ConfigurationPermissions,
   EmailSettings,
   EmailSettingsUpdate,
   EmailTemplate,
@@ -47,6 +48,11 @@ export const configurationService = {
   // ── Pagos / Mercado Pago ──────────────────────────────────
   getPaymentsSettings: async (): Promise<PaymentsSettings> => {
     const { data } = await api.get<PaymentsSettings>('/configuration/payments')
+    return data
+  },
+
+  getPermissions: async (): Promise<ConfigurationPermissions> => {
+    const { data } = await api.get<ConfigurationPermissions>('/configuration/permissions')
     return data
   },
 

@@ -74,3 +74,22 @@ export interface ImpersonateResult {
   tenant_id: number
   slug: string
 }
+
+export interface TenantConfigGrant {
+  id: number
+  tenant_id: number
+  section: 'organization' | 'payments'
+  granted_by: number | null
+  granted_at: string
+  expires_at: string | null
+  revoked_at: string | null
+  revoked_by: number | null
+  note: string | null
+  active: boolean
+}
+
+export interface TenantConfigGrantCreate {
+  section: 'organization' | 'payments'
+  hours: number
+  note?: string | null
+}

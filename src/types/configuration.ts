@@ -97,3 +97,16 @@ export interface PaymentsSettingsUpdate {
   mercadopago_enabled?: boolean
   mercadopago_marketplace_user_id?: string | null
 }
+
+export interface SectionPermission {
+  editable: boolean
+  expires_at: string | null
+}
+
+export interface ConfigurationPermissions {
+  role: 'superuser' | 'admin'
+  sections: {
+    organization: SectionPermission
+    payments: SectionPermission
+  }
+}

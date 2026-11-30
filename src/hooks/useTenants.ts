@@ -1,6 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { tenantService } from '../services/tenantService'
-import type { TenantCreate, TenantStatusUpdate } from '../types/tenant'
+import type { TenantConfigGrantCreate, TenantCreate, TenantStatusUpdate } from '../types/tenant'
 
 const QUERY_KEY = ['admin', 'tenants']
 
@@ -53,6 +53,34 @@ export function useTenantPayments(tenantId: number | null) {
     queryKey: ['admin', 'tenant-payments', tenantId],
     queryFn: () => tenantService.payments(tenantId as number),
     enabled: tenantId !== null,
+  })
+}
+
+export function useConfigGrants(tenantId: number | null) {
+  return useQuery({
+    queryKey: ['admin', 'config-grants', tenantId],
+    queryFn: () => tenantService.configGrants(tenantId as number),
+    enabled: tenantId !== null,
+  })
+}
+
+export function useCreateConfigGrant(tenantId: number | null) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (payload: TenantConfigGrantCreate) =>
+      tenantService.createConfigGrant(tenantId as number, payload),
+    onSuccess: () =>
+      queryClient.invalidateQueries({ queryKey: ['admin', 'config-grants', tenantId] }),
+  })
+}
+
+export function useRevokeConfigGrant(tenantId: number | null) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (grantId: number) =>
+      tenantService.revokeConfigGrant(tenantId as number, grantId),
+    onSuccess: () =>
+      queryClient.invalidateQueries({ queryKey: ['admin', 'config-grants', tenantId] }),
   })
 }
 

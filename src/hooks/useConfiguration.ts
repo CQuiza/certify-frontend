@@ -169,6 +169,13 @@ export function usePaymentsSettings() {
   })
 }
 
+export function useConfigurationPermissions() {
+  return useQuery({
+    queryKey: ['configuration', 'permissions'],
+    queryFn: () => configurationService.getPermissions(),
+  })
+}
+
 export function useUpdatePaymentsSettings() {
   const queryClient = useQueryClient()
   return useMutation({

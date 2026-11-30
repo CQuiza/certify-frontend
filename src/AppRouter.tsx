@@ -131,7 +131,7 @@ export default function AppRouter() {
         <Route path="/manual" element={<RoleGuard roles={['superuser', 'admin']}><ManualPage /></RoleGuard>} />
         <Route path="/progress" element={<RoleGuard roles={['superuser', 'admin', 'teacher', 'student']}><ProgressPage /></RoleGuard>} />
         <Route path="/profile" element={<RoleGuard roles={['student']}><ProfilePage /></RoleGuard>} />
-        <Route path="/configuration" element={<RoleGuard roles={['superuser']}><ConfigurationPage /></RoleGuard>} />
+        <Route path="/configuration" element={<RoleGuard roles={['superuser', 'admin']}><ConfigurationPage /></RoleGuard>} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

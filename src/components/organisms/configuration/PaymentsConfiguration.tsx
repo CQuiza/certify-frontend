@@ -15,7 +15,7 @@ import { CheckCircle2, CreditCard, ExternalLink, Info, Link2Off, Unplug } from '
 import { getErrorMessage } from '../../../lib/error'
 import type { PaymentsSettings } from '../../../types/configuration'
 
-export default function PaymentsConfiguration() {
+export default function PaymentsConfiguration({ readOnly = false }: { readOnly?: boolean }) {
   const { data, isLoading, isError } = usePaymentsSettings()
   const queryClient = useQueryClient()
 
@@ -58,11 +58,12 @@ export default function PaymentsConfiguration() {
     <PaymentsForm
       key={`${data.is_default_tenant}|${data.connected}|${data.seller_user_id ?? ''}`}
       initial={data}
+      readOnly={readOnly}
     />
   )
 }
 
-function PaymentsForm({ initial }: { initial: PaymentsSettings }) {
+function PaymentsForm({ initial, readOnly = false }: { initial: PaymentsSettings; readOnly?: boolean }) {
   const update = useUpdatePaymentsSettings()
   const startOAuth = useStartMercadoPagoOAuth()
   const disconnect = useDisconnectMercadoPagoOAuth()
@@ -102,7 +103,7 @@ function PaymentsForm({ initial }: { initial: PaymentsSettings }) {
         <h2 className="text-lg font-semibold text-slate-900">Ventas — Mercado Pago</h2>
       </div>
 
-      <div className="space-y-4">
+      <fieldset disabled={readOnly} className="space-y-4">
         <label className="flex cursor-pointer items-center gap-3">
           <input
             type="checkbox"
@@ -186,7 +187,7 @@ function PaymentsForm({ initial }: { initial: PaymentsSettings }) {
         <Button onClick={handleSave} loading={update.isPending}>
           Guardar configuración de pagos
         </Button>
-      </div>
+      </fieldset>
     </Card>
   )
 }

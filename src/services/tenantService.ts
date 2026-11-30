@@ -2,6 +2,8 @@ import api from './api'
 import type {
   ActingTenant,
   ImpersonateResult,
+  TenantConfigGrant,
+  TenantConfigGrantCreate,
   TenantCreate,
   TenantPayment,
   TenantPaymentCreate,
@@ -70,5 +72,33 @@ export const tenantService = {
 
   deletePayment: async (tenantId: number, paymentId: number): Promise<void> => {
     await api.delete(`/admin/tenants/${tenantId}/payments/${paymentId}`)
+  },
+
+  configGrants: async (tenantId: number): Promise<TenantConfigGrant[]> => {
+    const { data } = await api.get<TenantConfigGrant[]>(
+      `/admin/tenants/${tenantId}/config-grants`,
+    )
+    return data
+  },
+
+  createConfigGrant: async (
+    tenantId: number,
+    payload: TenantConfigGrantCreate,
+  ): Promise<TenantConfigGrant> => {
+    const { data } = await api.post<TenantConfigGrant>(
+      `/admin/tenants/${tenantId}/config-grants`,
+      payload,
+    )
+    return data
+  },
+
+  revokeConfigGrant: async (
+    tenantId: number,
+    grantId: number,
+  ): Promise<TenantConfigGrant> => {
+    const { data } = await api.delete<TenantConfigGrant>(
+      `/admin/tenants/${tenantId}/config-grants/${grantId}`,
+    )
+    return data
   },
 }
