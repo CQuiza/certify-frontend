@@ -34,8 +34,22 @@ import ConsentGate from './components/organisms/ConsentGate'
 import type { ReactNode } from 'react'
 import type { UserRole } from './types'
 
+function SessionSplash() {
+  return (
+    <div className="flex min-h-screen items-center justify-center bg-slate-50">
+      <div
+        className="h-9 w-9 animate-spin rounded-full border-2 border-slate-200 border-t-emerald-600"
+        role="status"
+        aria-label="Cargando sesión"
+      />
+    </div>
+  )
+}
+
 function ProtectedRoute({ children }: { children: ReactNode }) {
-  const { isAuthenticated } = useAuth()
+  const { isAuthenticated, ready } = useAuth()
+  // Mientras se resuelve la cookie de sesión no se debe expulsar a /login.
+  if (!ready) return <SessionSplash />
   if (!isAuthenticated) return <Navigate to="/login" replace />
   return <>{children}</>
 }
@@ -59,7 +73,7 @@ const coursesRoles: UserRole[] = config.hideCoursesForAdmin
   : ['superuser', 'admin', 'teacher', 'student']
 
 export default function AppRouter() {
-  const { isAuthenticated, user } = useAuth()
+  const { isAuthenticated, ready, user } = useAuth()
   const authenticatedHome = user?.role === 'student' ? '/courses' : '/dashboard'
 
   return (
@@ -85,7 +99,15 @@ export default function AppRouter() {
       <Route path="/faq" element={<FaqPage />} />
       <Route
         path="/login"
-        element={isAuthenticated ? <Navigate to={authenticatedHome} replace /> : <LoginPage />}
+        element={
+          !ready ? (
+            <SessionSplash />
+          ) : isAuthenticated ? (
+            <Navigate to={authenticatedHome} replace />
+          ) : (
+            <LoginPage />
+          )
+        }
       />
       <Route
         element={

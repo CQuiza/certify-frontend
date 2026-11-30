@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, useCallback, useEffect, type ReactNode } from 'react'
+import { createContext, useContext, useState, useCallback, useEffect, useRef, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { authService } from '../services/authService'
 import { enrollmentService } from '../services/enrollmentService'
@@ -9,6 +9,8 @@ import type { User } from '../types'
 interface AuthState {
   user: User | null
   isAuthenticated: boolean
+  /** false mientras se resuelve la sesión contra el backend (cookie HttpOnly). */
+  ready: boolean
 }
 
 interface AuthContextType extends AuthState {
@@ -32,33 +34,97 @@ interface AuthContextType extends AuthState {
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined)
 
+// localStorage puede estar bloqueado (iframe con sandbox, cookies de sitio
+// deshabilitadas). Nunca debe romper el arranque de la app: la sesión real vive
+// en las cookies HttpOnly y se resuelve con GET /auth/me.
 function getMinimalUser(): User | null {
-  const uid = localStorage.getItem('_uid')
-  const role = localStorage.getItem('_role')
-  if (!uid || !role) return null
-  return { id: Number(uid), role } as User
+  try {
+    const uid = localStorage.getItem('_uid')
+    const role = localStorage.getItem('_role')
+    if (!uid || !role) return null
+    return { id: Number(uid), role } as User
+  } catch {
+    return null
+  }
 }
 
 function storeMinimalUser(u: User): void {
-  localStorage.setItem('_uid', String(u.id))
-  localStorage.setItem('_role', u.role)
+  try {
+    localStorage.setItem('_uid', String(u.id))
+    localStorage.setItem('_role', u.role)
+  } catch {
+    // sin almacenamiento: la cookie sigue siendo la fuente de verdad
+  }
 }
 
 function clearStoredUser(): void {
-  localStorage.removeItem('_uid')
-  localStorage.removeItem('_role')
+  try {
+    localStorage.removeItem('_uid')
+    localStorage.removeItem('_role')
+  } catch {
+    // sin almacenamiento no hay nada que limpiar
+  }
+}
+
+/**
+ * ¿Hay rastro de una sesión previa? Evita consultar /auth/me (y consumir el
+ * rate limit de refresh) en cada visita anónima.
+ *
+ * - `_uid`: sesión en este mismo origen (aunque el access token haya expirado;
+ *   el refresh cookie de 30 días la recupera).
+ * - `csrf_token`: se emite junto al access token y se comparte entre
+ *   subdominios, así que delata una sesión reciente al llegar a {tenant}.{root}.
+ */
+function hasSessionHint(): boolean {
+  if (getMinimalUser()) return true
+  try {
+    return document.cookie
+      .split(';')
+      .some((cookie) => cookie.trim().startsWith('csrf_token='))
+  } catch {
+    return false
+  }
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(getMinimalUser)
+  const [ready, setReady] = useState(false)
+  // Evita que el bootstrap pise una sesión recién creada por login/register.
+  const sessionResolved = useRef(false)
   const navigate = useNavigate()
 
+  // La sesión se resuelve SIEMPRE contra el backend, no contra localStorage:
+  // la cookie HttpOnly se comparte entre subdominios y es la fuente de verdad.
+  // Sin esto, al entrar a {tenant}.{root} (impersonación o login en el
+  // subdominio) el SPA no ve `_uid` en su propio localStorage y expulsa a /login.
   useEffect(() => {
-    const uid = localStorage.getItem('_uid')
-    if (uid) {
-      authService.getMe<User>()
-        .then((u) => { setUser(u); storeMinimalUser(u); setSentryUser(u) })
-        .catch(() => { setUser(null); clearStoredUser(); setSentryUser(null) })
+    let cancelled = false
+
+    // Sin rastro de sesión no se consulta al backend.
+    if (!hasSessionHint()) {
+      setReady(true)
+      return
+    }
+
+    authService.getMe<User>()
+      .then((u) => {
+        if (cancelled || sessionResolved.current) return
+        setUser(u)
+        storeMinimalUser(u)
+        setSentryUser(u)
+      })
+      .catch(() => {
+        if (cancelled || sessionResolved.current) return
+        setUser(null)
+        clearStoredUser()
+        setSentryUser(null)
+      })
+      .finally(() => {
+        if (!cancelled) setReady(true)
+      })
+
+    return () => {
+      cancelled = true
     }
   }, [])
 
@@ -66,7 +132,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     () =>
       onAuthMessage((message) => {
         if (message.type === 'logout') {
+          sessionResolved.current = true
           setUser(null)
+          setReady(true)
           clearStoredUser()
           setSentryUser(null)
           navigate('/login')
@@ -86,6 +154,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const login = useCallback(
     async (email: string, password: string, turnstileToken?: string) => {
       await authService.login({ username: email, password }, turnstileToken)
+      sessionResolved.current = true
 
       let u: User | null
       try {
@@ -98,6 +167,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         storeMinimalUser(u)
       }
       setUser(u)
+      setReady(true)
       setSentryUser(u)
 
       if (!u) {
@@ -139,10 +209,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       turnstile_token?: string
     }) => {
       await authService.register(data)
+      sessionResolved.current = true
 
       const u = await authService.getMe<User>()
       if (u) storeMinimalUser(u)
       setUser(u)
+      setReady(true)
       setSentryUser(u)
       navigate('/catalog')
     },
@@ -164,6 +236,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const logout = useCallback(async () => {
+    sessionResolved.current = true
     try {
       await authService.logout()
     } catch {
@@ -177,7 +250,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [navigate])
 
   return (
-    <AuthContext.Provider value={{ user, isAuthenticated: !!user, login, register, acceptEula, logout }}>
+    <AuthContext.Provider value={{ user, ready, isAuthenticated: ready && !!user, login, register, acceptEula, logout }}>
       {children}
     </AuthContext.Provider>
   )

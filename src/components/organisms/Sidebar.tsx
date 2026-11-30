@@ -50,7 +50,7 @@ export default function Sidebar({ mobileOpen, onClose }: SidebarProps) {
 
   const sidebarContent = (
     <>
-      <div className="flex items-center justify-between gap-3 border-b border-white/10 px-4 py-4">
+      <div className="flex shrink-0 items-center justify-between gap-3 border-b border-white/10 px-4 py-4">
         <Link
           to="/home"
           onClick={onClose}
@@ -64,7 +64,7 @@ export default function Sidebar({ mobileOpen, onClose }: SidebarProps) {
         </button>
       </div>
 
-      <nav className="flex-1 space-y-1 overflow-y-auto px-3 py-4">
+      <nav className="min-h-0 flex-1 space-y-1 overflow-y-auto overscroll-contain px-3 py-4">
         {filtered.map((item) => {
           const active = pathname === item.path || pathname.startsWith(item.path + '/')
           const Icon = item.icon
@@ -89,7 +89,7 @@ export default function Sidebar({ mobileOpen, onClose }: SidebarProps) {
         })}
       </nav>
 
-      <div className="border-t border-white/10 px-4 py-4">
+      <div className="shrink-0 border-t border-white/10 px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-4">
         <Link to="/profile" className="mb-3 flex items-center gap-3 rounded-lg px-2 py-1.5 transition-colors hover:bg-white/5">
           <div className="flex h-8 w-8 items-center justify-center rounded-full bg-white/10 text-sm font-medium text-white">
             {user?.name?.charAt(0)?.toUpperCase() || 'U'}
@@ -112,11 +112,14 @@ export default function Sidebar({ mobileOpen, onClose }: SidebarProps) {
 
   return (
     <>
-      <aside className="hidden h-screen w-64 shrink-0 flex-col border-r border-slate-800 bg-slate-900 lg:flex">
+      <aside className="hidden h-dvh w-64 shrink-0 flex-col border-r border-slate-800 bg-slate-900 lg:flex">
         {sidebarContent}
       </aside>
 
-      <aside className={`fixed inset-y-0 left-0 z-40 flex h-screen w-64 flex-col border-r border-slate-800 bg-slate-900 transition-transform duration-200 lg:hidden ${mobileOpen ? 'translate-x-0' : '-translate-x-full'}`}>
+      {/* 100dvh evita que la barra de direcciones móvil tape el footer (logout). */}
+      <aside
+        className={`fixed inset-y-0 left-0 z-40 flex h-dvh max-h-dvh w-64 flex-col overflow-hidden border-r border-slate-800 bg-slate-900 transition-transform duration-200 lg:hidden ${mobileOpen ? 'translate-x-0' : '-translate-x-full'}`}
+      >
         {sidebarContent}
       </aside>
     </>

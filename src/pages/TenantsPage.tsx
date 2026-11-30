@@ -88,9 +88,11 @@ export default function TenantsPage() {
       toast.success(`Entrando a ${t.name}`)
       // La cookie acting_tenant se comparte por subdominios (navegador).
       if (config.rootDomain && t.slug !== 'default') {
-        window.location.assign(`https://${t.slug}.${config.rootDomain}`)
+        window.location.assign(`https://${t.slug}.${config.rootDomain}/dashboard`)
       } else {
-        window.location.reload()
+        // Modo single-host: recargar en /dashboard para entrar al tenant, no
+        // quedarse en el panel de organizaciones.
+        window.location.assign('/dashboard')
       }
     } catch (err) {
       toast.error(getErrorMessage(err))

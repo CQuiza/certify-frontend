@@ -64,6 +64,11 @@ function isAuthEndpoint(url: string | undefined): boolean {
   )
 }
 
+/** Bootstrap de sesión: un 401 sin refresh válido no es "sesión expirada". */
+function isSessionBootstrap(url: string | undefined): boolean {
+  return !!url && url.includes('/auth/me')
+}
+
 /** Envía a Sentry errores de servidor (5xx) o de red, sin datos sensibles. */
 function captureClientError(error: AxiosError): void {
   const status = error.response?.status
@@ -87,13 +92,35 @@ api.interceptors.response.use(
     const originalRequest = error.config as InternalAxiosRequestConfig & { _retry?: boolean }
 
     const detail = error.response?.data as
-      | { detail?: { code?: string } }
+      | { detail?: { code?: string; message?: string } }
       | undefined
     if (
       error.response?.status === 403 &&
       detail?.detail?.code === 'consent_required'
     ) {
       window.dispatchEvent(new Event('consent-required'))
+    }
+
+    // Organización desactivada: se cierra la sesión local y se avisa. Se omite
+    // en el bootstrap y en /login para no provocar recargas en bucle.
+    if (
+      error.response?.status === 403 &&
+      detail?.detail?.code === 'tenant_inactive'
+    ) {
+      if (
+        !isSessionBootstrap(originalRequest.url) &&
+        window.location.pathname !== '/login'
+      ) {
+        clearStoredSession()
+        broadcastLogout()
+        toast.error(
+          detail.detail.message ??
+            'La organización está desactivada. Contacta al administrador de la plataforma.',
+          { id: 'tenant-inactive' },
+        )
+        window.location.href = '/login'
+      }
+      return Promise.reject(error)
     }
 
     if (error.response?.status !== 401 || originalRequest._retry) {
@@ -121,7 +148,11 @@ api.interceptors.response.use(
       return api(originalRequest)
     } catch (refreshError) {
       processQueue(null, refreshError)
-      redirectToLogin('Tu sesión ha expirado. Inicia sesión de nuevo.')
+      // En el bootstrap de sesión, no hay sesión que "expiró": se deja que el
+      // AuthProvider pase a anónimo sin toast ni recarga (evita bucles).
+      if (!isSessionBootstrap(originalRequest.url)) {
+        redirectToLogin('Tu sesión ha expirado. Inicia sesión de nuevo.')
+      }
       return Promise.reject(refreshError)
     } finally {
       isRefreshing = false
