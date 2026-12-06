@@ -30,6 +30,10 @@ interface FormData {
 
 const emptyForm: FormData = { name: '', reference: '', type: 'basic', hours: 0, validity_type: 'years', validity_value: 1 }
 
+function normalizeText(value: string) {
+  return value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+}
+
 export default function CertificateTypesPage() {
   const [search, setSearch] = useState('')
   const [page, setPage] = useState(1)
@@ -43,8 +47,8 @@ export default function CertificateTypesPage() {
 
   const filtered = useMemo(() => {
     if (!types) return []
-    const q = search.toLowerCase()
-    return types.filter((t) => t.name.toLowerCase().includes(q) || t.type?.toLowerCase().includes(q))
+    const q = normalizeText(search)
+    return types.filter((t) => normalizeText(t.name).includes(q) || normalizeText(t.type ?? '').includes(q))
   }, [types, search])
 
   const totalPages = Math.ceil(filtered.length / PAGE_SIZE)

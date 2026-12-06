@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react'
 import { useCourses } from '../hooks/useCourses'
 import { usePublicBranding } from '../hooks/useConfiguration'
 import { GraduationCap, Clock, ShoppingCart, MessageCircle } from 'lucide-react'
@@ -7,17 +8,29 @@ import ErrorState from '../components/atoms/ErrorState'
 import PublicHeader from '../components/organisms/PublicHeader'
 import PublicFooter from '../components/organisms/PublicFooter'
 import CourseImage from '../components/molecules/CourseImage'
+import SearchBar from '../components/molecules/SearchBar'
 import { useCart } from '../context/cart'
 import { config } from '../config'
 import { formatCurrency, waLink } from '../types/course'
 
 export default function CatalogPage() {
-  const { data: courses, isLoading, isError } = useCourses({ limit: 2000, catalog: true })
+  const [search, setSearch] = useState('')
+  const [debouncedSearch, setDebouncedSearch] = useState('')
+  const { data: courses, isLoading, isError } = useCourses({
+    limit: 2000,
+    catalog: true,
+    search: debouncedSearch || undefined,
+  })
   const { data: pub } = usePublicBranding()
   const contactPhone = pub?.contact_phone || config.contactPhone
   const { add } = useCart()
 
   const published = (courses || []).filter((c) => c.status === 'published')
+
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedSearch(search), 300)
+    return () => clearTimeout(timer)
+  }, [search])
 
   function handleAdd(id: number, title: string, price: number) {
     add({ id, title, price })
@@ -33,6 +46,15 @@ export default function CatalogPage() {
           <h1 className="font-display text-3xl font-extrabold tracking-tight text-slate-900 sm:text-4xl">Catálogo de Cursos</h1>
           <p className="mt-3 text-slate-500">Explora, agrega al carrito y paga de forma independiente</p>
         </div>
+        <div className="mx-auto mb-4 max-w-xl">
+          <SearchBar value={search} onChange={setSearch} placeholder="Buscar curso por nombre..." />
+        </div>
+        {!isLoading && !isError && (
+          <p className="mb-6 text-center text-sm text-slate-500">
+            {published.length} curso{published.length === 1 ? '' : 's'}
+            {debouncedSearch ? ` para “${debouncedSearch}”` : ''}
+          </p>
+        )}
 
         {isError ? (
           <ErrorState className="mx-auto max-w-lg" />
@@ -49,8 +71,12 @@ export default function CatalogPage() {
         ) : published.length === 0 ? (
           <div className="rounded-2xl border border-slate-200 bg-white p-12 text-center">
             <GraduationCap className="mx-auto h-12 w-12 text-slate-300" />
-            <p className="mt-4 text-lg font-medium text-slate-600">No hay cursos disponibles por el momento</p>
-            <p className="mt-1 text-sm text-slate-400">Vuelve a consultar más tarde.</p>
+            <p className="mt-4 text-lg font-medium text-slate-600">
+              {debouncedSearch ? `No encontramos cursos para “${debouncedSearch}”` : 'No hay cursos disponibles por el momento'}
+            </p>
+            <p className="mt-1 text-sm text-slate-400">
+              {debouncedSearch ? 'Prueba con otra palabra o revisa la ortografía.' : 'Vuelve a consultar más tarde.'}
+            </p>
           </div>
         ) : (
           <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
