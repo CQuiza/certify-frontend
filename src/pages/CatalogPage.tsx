@@ -12,7 +12,7 @@ import { config } from '../config'
 import { formatCurrency, waLink } from '../types/course'
 
 export default function CatalogPage() {
-  const { data: courses, isLoading, isError } = useCourses({ limit: 50, catalog: true })
+  const { data: courses, isLoading, isError } = useCourses({ limit: 2000, catalog: true })
   const { data: pub } = usePublicBranding()
   const contactPhone = pub?.contact_phone || config.contactPhone
   const { add } = useCart()
